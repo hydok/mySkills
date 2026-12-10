@@ -85,10 +85,11 @@ pr-review-process/
 
 ### 스킬로 설치 (권장)
 
-1. 스킬을 Claude Code에 연결합니다.
+1. 스킬을 설치합니다 (Node.js 22.20 이상).
    ```bash
-   ln -s ~/Desktop/cladue_project/mySkills/pr-review-process ~/.claude/skills/pr-review-process
+   npx skills add hydok/mySkills --skill pr-review-process -a claude-code -g
    ```
+   스킬을 직접 고치면서 쓰는 방법은 [저장소 README](../README.md#스킬을-직접-고치면서-쓰기)를 참고하세요.
 2. 대상 저장소에서 Claude Code에게 요청합니다.
    > 이 레포에 PR 리뷰 프로세스 셋업해줘
 
