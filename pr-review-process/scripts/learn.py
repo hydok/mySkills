@@ -2,9 +2,9 @@
 
 환경변수
   PR_NUMBER          (필수) 머지된 PR 번호
-  GITHUB_REPOSITORY  (필수) owner/repo — GitHub Actions가 자동 설정
-  GH_TOKEN           (필수) gh CLI 인증 토큰 (contents: write 권한)
-  ANTHROPIC_API_KEY / OPENAI_API_KEY  (필수 중 하나)
+  GITHUB_REPOSITORY  (선택) owner/repo — Actions가 자동 설정, 내 PC에서는 현재 폴더 저장소
+  GH_TOKEN           (Actions에서 필수) gh CLI 인증 토큰, 내 PC에서는 gh 로그인 사용 (contents: write 권한)
+  ANTHROPIC_API_KEY / OPENAI_API_KEY  (선택) 없으면 claude CLI(Claude Code 구독) 사용
   LLM_MODEL          (선택) 모델 이름 덮어쓰기
 
 변경이 있으면 "docs(review): ... [skip ci]" 커밋을 PR의 base 브랜치에 푸시한다.
@@ -14,7 +14,7 @@ import re
 import subprocess
 import sys
 
-from common import call_llm, gh_api_paginated, gh_json, is_bot, parse_json, read_text
+from common import call_llm, gh_api_paginated, gh_json, is_bot, parse_json, read_text, repo_name
 
 REVIEW_FILE = "REVIEW.md"
 SECTIONS = ["아키텍처 및 설계 규칙", "위험 경로 및 필수 테스트", "과거 장애 및 주의 패턴"]
@@ -95,7 +95,7 @@ def git(*args):
 
 def main():
     number = os.environ["PR_NUMBER"]
-    repo = os.environ["GITHUB_REPOSITORY"]
+    repo = repo_name()
 
     pr = gh_json("pr", "view", number, "--json", "number,title,commits,baseRefName")
     if pr["title"].startswith(COMMIT_PREFIX):

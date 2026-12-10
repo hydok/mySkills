@@ -6,7 +6,7 @@ PR마다 위험 점수를 매겨 `risk:low / medium / high` 라벨을 붙이고,
 
 - 언어 무관: 파일 경로·변경 라인 수·테스트 동반 여부만으로 1차 판단
 - 의존성 없음: Python 표준 라이브러리 + `gh` CLI
-- LLM: Anthropic(Claude) 또는 OpenAI, 키가 없으면 정적 점수만 사용
+- LLM: Claude API, OpenAI API, 또는 API 키 없이 **Claude Code 구독** (`claude` CLI). 모두 없으면 정적 점수만 사용
 - 안전한 기본값: 설치 직후에는 dry-run (자동 머지 꺼짐)
 
 ---
@@ -122,7 +122,7 @@ cp pr-review-process/templates/workflows/*.yml .github/workflows/
 |---|---|---|
 | 1 | Settings › General › Pull Requests | **Allow auto-merge** 체크 |
 | 2 | Settings › Actions › General › Workflow permissions | **Read and write permissions** 선택, **Allow GitHub Actions to create and approve pull requests** 체크 |
-| 3 | Settings › Secrets and variables › Actions › Secrets | `ANTHROPIC_API_KEY` 또는 `OPENAI_API_KEY` |
+| 3 | Settings › Secrets and variables › Actions › Secrets | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` 중 하나 ([API 키 없이 쓰기](#api-키-없이-쓰기-claude-code-구독) 참고) |
 | 4 | Settings › Rules › Rulesets (또는 Branches) | 필수 CI 상태 체크, Code Owners 리뷰 필수 |
 
 ### 저장소 변수 (Settings › Secrets and variables › Actions › Variables)
@@ -131,6 +131,38 @@ cp pr-review-process/templates/workflows/*.yml .github/workflows/
 |---|---|---|
 | `PR_REVIEW_DRY_RUN` | `true` | `false`로 바꾸면 자동 머지와 봇 APPROVE가 켜집니다 |
 | `LLM_MODEL` | `claude-sonnet-5-5` | 사용할 모델. OpenAI 키를 쓰면 **필수** |
+
+---
+
+## API 키 없이 쓰기 (Claude Code 구독)
+
+API 키가 없으면 스크립트는 `claude -p`(Claude Code CLI)로 리뷰합니다. 사용 순서: `ANTHROPIC_API_KEY` → `OPENAI_API_KEY` → `claude` CLI.
+
+리뷰 대상 diff에 숨은 지시문이 실행되지 않도록, CLI는 **도구·MCP·스킬을 모두 끈 상태**로 임시 폴더에서 실행됩니다. 사용량은 본인 Claude 구독 한도에서 차감됩니다.
+
+### A. 내 PC에서 직접 실행
+
+Claude Code에 로그인되어 있으면 추가 설정이 필요 없습니다. 대상 저장소 루트에서 실행합니다.
+
+```bash
+PR_NUMBER=12 python3 .github/scripts/pr_reviewer.py
+```
+
+머지된 PR의 학습은 `learn.py`로 실행합니다. base 브랜치에 커밋·푸시하므로 base 브랜치를 체크아웃한 상태에서 실행하세요.
+
+```bash
+PR_NUMBER=12 python3 .github/scripts/learn.py
+```
+
+### B. GitHub Actions에서 자동 실행
+
+1. 내 PC에서 장기 토큰을 만듭니다.
+   ```bash
+   claude setup-token
+   ```
+2. 출력된 토큰을 저장소 시크릿 `CLAUDE_CODE_OAUTH_TOKEN`에 등록합니다.
+
+시크릿이 있으면 워크플로우가 Claude Code CLI를 설치해 사용하고, 없으면 설치 단계를 건너뜁니다.
 
 ---
 

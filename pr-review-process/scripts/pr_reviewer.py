@@ -2,9 +2,9 @@
 
 환경변수
   PR_NUMBER          (필수) 리뷰할 PR 번호
-  GITHUB_REPOSITORY  (필수) owner/repo — GitHub Actions가 자동 설정
-  GH_TOKEN           (필수) gh CLI 인증 토큰
-  ANTHROPIC_API_KEY / OPENAI_API_KEY  (선택) 없으면 정적 점수만 사용
+  GITHUB_REPOSITORY  (선택) owner/repo — Actions가 자동 설정, 내 PC에서는 현재 폴더 저장소
+  GH_TOKEN           (Actions에서 필수) gh CLI 인증 토큰, 내 PC에서는 gh 로그인 사용
+  ANTHROPIC_API_KEY / OPENAI_API_KEY  (선택) 없으면 claude CLI, 그것도 없으면 정적 점수만 사용
   LLM_MODEL          (선택) 모델 이름 덮어쓰기
   DRY_RUN            기본 "true": 자동 머지·APPROVE 대신 라벨과 COMMENT 리뷰만 남김
 """
@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-from common import call_llm, gh, gh_json, llm_available, parse_json, read_text
+from common import call_llm, gh, gh_json, llm_available, parse_json, read_text, repo_name
 
 SENSITIVE_PATHS = ["auth/", "payment/", "billing/", "security/", "migrations/", "infra/", ".github/workflows/"]
 TEST_DIRS = {"test", "tests", "__tests__", "spec", "specs"}
@@ -173,7 +173,7 @@ def post_review(repo, number, event, body, comments):
 
 def main():
     number = os.environ["PR_NUMBER"]
-    repo = os.environ["GITHUB_REPOSITORY"]
+    repo = repo_name()
     dry_run = os.environ.get("DRY_RUN", "true").lower() != "false"
 
     pr = gh_json("pr", "view", number, "--json", "title,body,files,labels")

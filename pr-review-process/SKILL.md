@@ -68,7 +68,7 @@ project-root/
 
 1. **Auto-merge 활성화:** `Settings > General > Pull Requests`에서 **Allow auto-merge** 체크
 2. **Actions 쓰기 권한 부여:** `Settings > Actions > General > Workflow permissions`에서 **Read and write permissions** 선택, 봇 APPROVE를 쓰려면 **Allow GitHub Actions to create and approve pull requests**도 체크
-3. **API 키 등록:** `Settings > Secrets and variables > Actions`에 LLM API 키(`OPENAI_API_KEY` 또는 `ANTHROPIC_API_KEY`) 등록
+3. **API 키 등록:** `Settings > Secrets and variables > Actions`에 LLM API 키(`OPENAI_API_KEY` 또는 `ANTHROPIC_API_KEY`) 등록. API 키가 없으면 `claude setup-token`으로 만든 Claude 구독 토큰을 `CLAUDE_CODE_OAUTH_TOKEN`으로 등록해도 된다 (스크립트가 `claude -p`를 도구 없이 호출). 내 PC에서 `PR_NUMBER=<번호> python3 .github/scripts/pr_reviewer.py`로 직접 실행하면 로그인된 Claude Code를 그대로 쓴다
 4. **브랜치 보호 규칙:** `Settings > Rules > Rulesets`(또는 `Branches`)에서 필수 CI 상태 체크 통과 조건 등록
 
 ## Gotchas
