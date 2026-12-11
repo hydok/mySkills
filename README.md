@@ -7,6 +7,7 @@
 | 스킬 | 설명 |
 |---|---|
 | [pr-review-process](pr-review-process/) | 저장소에 위험도 기반 PR 리뷰 자동화를 설치합니다. PR마다 Risk Score를 매겨 `risk:low/medium/high` 라벨을 붙이고, 낮은 위험은 자동 머지, 높은 위험은 시니어 리뷰로 보냅니다. 머지된 PR의 사람 리뷰는 `REVIEW.md`에 규칙으로 쌓입니다. |
+| [token-waste-report](token-waste-report/) | 프로젝트의 Claude Code 세션 기록을 읽어 토큰·컨텍스트가 어디서 낭비되는지 HTML 리포트로 보여 줍니다. 컨텍스트 증가 구간, 큰 도구 출력, 중복 조회, 훅 텍스트, 요청별 비용, 스킬 후보를 정확한 수치로 보여 주고 근거가 있는 추천만 냅니다. 맨 위에 0~100 총 평가 점수가 나옵니다. |
 
 ## 사용법
 
@@ -27,6 +28,10 @@ npx skills add hydok/mySkills --skill pr-review-process -a claude-code -g
 설치한 뒤 Claude Code에서 스킬 설명에 맞는 요청을 하면 자동으로 사용됩니다.
 
 > 이 레포에 PR 리뷰 프로세스 셋업해줘
+
+> 이 프로젝트 토큰 낭비 분석해줘
+
+다른 스킬은 `--skill` 뒤 이름만 바꿉니다 (예: `--skill token-waste-report`).
 
 | 작업 | 명령 |
 |---|---|
