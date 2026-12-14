@@ -8,6 +8,8 @@ import tempfile
 import urllib.request
 
 ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-5-5"
+# pr_reviewer.py가 남기는 리뷰 본문의 첫머리. learn.py가 이 리뷰를 학습 재료로 찾을 때 쓴다.
+REVIEW_MARKER = "## 🤖 Risk Score:"
 
 
 def gh(*args, check=True, stdin=None):

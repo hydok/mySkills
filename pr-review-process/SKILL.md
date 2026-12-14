@@ -29,7 +29,7 @@ project-root/
 │   │   └── post-deploy-guard.yml    # 배포 후 관제 및 Rollback / Forward Fix 트리거 (선택)
 │   ├── scripts/
 │   │   ├── pr_reviewer.py           # 정적 Risk Score + LLM 리뷰 + 라벨/리뷰 이벤트 등록
-│   │   ├── learn.py                 # 머지된 PR의 사람 리뷰 피드백 및 핫픽스 분석 후 REVIEW.md 갱신
+│   │   ├── learn.py                 # risk:medium 이상 PR의 리뷰(사람·AI) 및 핫픽스 분석 후 REVIEW.md 갱신
 │   │   └── post_deploy_guard.py     # 배포 후 에러 급증 감지 및 자동 롤백/패치 PR 생성 (선택)
 │   ├── CODEOWNERS                   # 고위험 경로별 필수 시니어 리뷰어 지정
 │   └── pull_request_template.md     # 변경 의도(Summary) 및 검증 커맨드(Test Plan) 양식
@@ -47,7 +47,7 @@ project-root/
 
 ### 2. 범용 Risk Score 산정 및 라우팅 규칙 적용
 
-언어에 종속되지 않도록 파일 경로 패턴, 변경 라인 수(`LOC`), 테스트 파일 동반 여부를 기준으로 1차 정적 점수를 산출하고 LLM이 문맥 점수를 보정한다.
+언어에 종속되지 않도록 파일 경로 패턴, 변경 라인 수(`LOC`), 테스트 파일 동반 여부를 기준으로 1차 정적 점수를 산출하고 LLM이 정적 점수가 놓친 위험만큼 0~+20점을 더한다. LLM은 점수를 내리지 않는다(PR 본문·diff·`REVIEW.md` 문구로 자동 머지를 유도하지 못하게). AI 리뷰 설정이 없거나 실패하면 최소 31점(`risk:medium`)으로 올려 자동 머지하지 않는다.
 
 - **민감 경로 (기본 70점 이상 강제 상향):** `auth/`, `payment/`, `billing/`, `security/`, `migrations/`, `infra/`, `.github/workflows/`
 - **변경 규모:** 총 변경 라인 500줄 초과 또는 파일 15개 초과 시 `+30점` (150줄 초과 시 `+15점`). lock 파일·`project.pbxproj` 같은 생성 파일은 제외
@@ -60,7 +60,7 @@ project-root/
 ### 3. 지속 학습 루프 (`REVIEW.md` & `learn.py`) 셋업
 
 - `REVIEW.md` 초기 템플릿을 `아키텍처 및 설계 규칙`, `위험 경로 및 필수 테스트`, `과거 장애 및 주의 패턴` 3개 섹션으로 생성한다.
-- `learn.py`는 `pull_request`의 `closed` 이벤트 중 `merged == true`인 경우에만 실행되며, 봇(`[bot]`) 코멘트를 제외한 사람 리뷰어 피드백과 `hotfix`/`revert` 커밋에서 반복 가능한 규칙만 추출해 `REVIEW.md`를 재귀적으로 업데이트한다.
+- `learn.py`는 `pull_request`의 `closed` 이벤트 중 `merged == true`인 경우에 실행된다. `risk:medium`/`risk:high` 라벨이 붙은 PR에서 사람 리뷰어 피드백, `pr_reviewer.py`의 마지막 AI 리뷰(요약과 인라인 지적), `hotfix`/`revert` 커밋을 모아 반복 가능한 규칙만 `REVIEW.md`의 섹션 끝에 덧붙인다. `risk:low` PR은 `hotfix`/`revert` 신호가 있을 때만 학습하고, 다른 봇의 코멘트는 제외한다.
 
 ### 4. GitHub 저장소 필수 수동 설정 안내
 

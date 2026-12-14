@@ -6,7 +6,7 @@ PR마다 위험 점수를 매겨 `risk:low / medium / high` 라벨을 붙이고,
 
 - 언어 무관: 파일 경로·변경 라인 수·테스트 동반 여부만으로 1차 판단
 - 의존성 없음: Python 표준 라이브러리 + `gh` CLI
-- LLM: Claude API, OpenAI API, 또는 API 키 없이 **Claude Code 구독** (`claude` CLI). 모두 없으면 정적 점수만 사용
+- LLM: Claude API, OpenAI API, 또는 API 키 없이 **Claude Code 구독** (`claude` CLI). 모두 없으면 AI 리뷰 없이 최소 `risk:medium` (자동 머지 안 함)
 - 안전한 기본값: 설치 직후에는 dry-run (자동 머지 꺼짐)
 
 ---
@@ -29,7 +29,8 @@ PR 머지됨 ─────────► learn-review-rules ──► REVIEW.
 | 변경 500줄 초과 또는 파일 15개 초과 | +30 (+15 대신) |
 | 소스 변경에 테스트 파일 변경 없음 | +20 |
 | 민감 경로 (`auth/`, `payment/`, `billing/`, `security/`, `migrations/`, `infra/`, `.github/workflows/`) | 최소 70점 |
-| AI 문맥 보정 (diff + `REVIEW.md` 기반) | ±20 이내 |
+| AI 문맥 보정 (diff + `REVIEW.md` 기반) | 0~+20 (올리기만 함) |
+| AI 리뷰 설정 없음 또는 실패 | 최소 31점 (`risk:medium`) |
 
 파일 분류 기준:
 
@@ -37,7 +38,9 @@ PR 머지됨 ─────────► learn-review-rules ──► REVIEW.
 - **생성 파일 (줄 수·파일 수에서 제외):** lock 파일(`package-lock.json`, `*.lock`, `go.sum` 등), `project.pbxproj`, `*.snap`, `*.min.js`, `*.map`
 - **소스가 아닌 파일 (테스트 누락 판정에서 제외):** 문서·이미지, 설정 파일(`.json`, `.yml`, `.toml`, `.xml` 등), `Dockerfile`, `Makefile`, 점(.)으로 시작하는 파일
 
-언어별 한계: Rust처럼 테스트를 소스 파일 안에 함께 쓰는 경우는 파일 이름으로 구분할 수 없어 "테스트 누락"으로 판정될 수 있습니다. AI 보정 단계가 이를 일부 상쇄합니다.
+AI 보정이 점수를 내리지 못하게 한 이유: PR 본문·diff·`REVIEW.md`의 문구로 점수를 낮춰 자동 머지를 유도할 수 없게 하기 위함입니다. 그래서 `REVIEW.md`에는 출처를 가리지 않고 다양한 규칙을 쌓아도 리뷰가 더 엄격해질 뿐입니다.
+
+언어별 한계: Rust처럼 테스트를 소스 파일 안에 함께 쓰는 경우는 파일 이름으로 구분할 수 없어 "테스트 누락"으로 판정될 수 있습니다. AI 보정은 점수를 올리기만 하므로 이 +20은 상쇄되지 않습니다.
 
 ### 2. 등급별 라우팅
 
@@ -51,14 +54,14 @@ PR 머지됨 ─────────► learn-review-rules ──► REVIEW.
 
 ### 3. 리뷰 규칙 학습 (`learn.py`)
 
-머지된 PR에서 사람 리뷰어의 코멘트와 `hotfix`/`revert` 커밋을 모아, 다른 PR에도 적용할 수 있는 규칙만 `REVIEW.md`의 해당 섹션에 한 줄씩 추가합니다.
+`risk:medium` 이상으로 머지된 PR에서 사람 리뷰어의 코멘트, AI 리뷰(마지막 리뷰의 요약과 인라인 지적), `hotfix`/`revert` 커밋을 모아, 다른 PR에도 적용할 수 있는 규칙만 `REVIEW.md`의 해당 섹션에 한 줄씩 추가합니다. `risk:low` PR은 `hotfix`/`revert` 신호가 있을 때만 학습합니다.
 
 ```markdown
 ## 과거 장애 및 주의 패턴
 - 결제 금액 계산에 float를 쓰지 말고 Decimal을 쓴다 (#142)
 ```
 
-봇 코멘트는 제외하고, 학습할 내용이 없으면 아무것도 커밋하지 않습니다.
+다른 봇의 코멘트는 제외하고, 학습할 내용이 없으면 아무것도 커밋하지 않습니다.
 
 ---
 

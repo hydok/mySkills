@@ -1,4 +1,5 @@
-"""머지된 PR의 사람 리뷰 피드백과 hotfix/revert 커밋에서 반복 가능한 규칙을 뽑아 REVIEW.md에 추가한다.
+"""risk:medium 이상으로 머지된 PR의 리뷰(사람 피드백 + pr_reviewer.py의 AI 리뷰)와 hotfix/revert 커밋에서
+반복 가능한 규칙을 뽑아 REVIEW.md에 추가한다. risk:low PR은 hotfix/revert 신호가 있을 때만 학습한다.
 
 환경변수
   PR_NUMBER          (필수) 머지된 PR 번호
@@ -14,23 +15,38 @@ import re
 import subprocess
 import sys
 
-from common import call_llm, gh_api_paginated, gh_json, is_bot, parse_json, read_text, repo_name
+from common import REVIEW_MARKER, call_llm, gh_api_paginated, gh_json, is_bot, parse_json, read_text, repo_name
 
 REVIEW_FILE = "REVIEW.md"
 SECTIONS = ["아키텍처 및 설계 규칙", "위험 경로 및 필수 테스트", "과거 장애 및 주의 패턴"]
 COMMIT_PREFIX = "docs(review):"
 MAX_FEEDBACK_CHARS = 30_000
+LEARN_LABELS = {"risk:medium", "risk:high"}
 
 
 def collect_feedback(repo, number):
-    """봇을 제외한 사람의 리뷰 본문, 인라인 코멘트, 일반 코멘트를 모은다."""
-    items = []
+    """사람의 리뷰 본문·인라인 코멘트·일반 코멘트와, pr_reviewer.py가 남긴 AI 리뷰 중 마지막 것
+    (본문과 그 리뷰의 인라인 지적)을 모은다. AI 리뷰는 커밋마다 새로 달리므로 최종 코드 기준인 마지막 것만 쓴다.
+    다른 봇의 코멘트는 제외한다."""
+    items, ai_reviews = [], []
     for r in gh_api_paginated(f"repos/{repo}/pulls/{number}/reviews"):
-        if not is_bot(r.get("user")) and (r.get("body") or "").strip():
-            items.append(f"[리뷰 {r['state']}] {r['body'].strip()}")
+        body = (r.get("body") or "").strip()
+        if body.startswith(REVIEW_MARKER):
+            ai_reviews.append(r)
+        elif body and not is_bot(r.get("user")):
+            items.append(f"[리뷰 {r['state']}] {body}")
+    ai_ids = {r["id"] for r in ai_reviews}
+    last_ai = ai_reviews[-1] if ai_reviews else None
+    if last_ai:
+        items.append(f"[AI 리뷰] {last_ai['body'].strip()}")
     for c in gh_api_paginated(f"repos/{repo}/pulls/{number}/comments"):
-        if not is_bot(c.get("user")):
-            items.append(f"[인라인 {c.get('path')}:{c.get('line') or c.get('original_line')}] {c['body'].strip()}")
+        where = f"{c.get('path')}:{c.get('line') or c.get('original_line')}"
+        review_id = c.get("pull_request_review_id")
+        if review_id in ai_ids:
+            if review_id == last_ai["id"]:
+                items.append(f"[AI 인라인 {where}] {c['body'].strip()}")
+        elif not is_bot(c.get("user")):
+            items.append(f"[인라인 {where}] {c['body'].strip()}")
     for c in gh_api_paginated(f"repos/{repo}/issues/{number}/comments"):
         if not is_bot(c.get("user")):
             items.append(f"[코멘트] {c['body'].strip()}")
@@ -59,7 +75,7 @@ def extract_rules(review_md, pr, feedback, signals):
 
 ## PR #{pr['number']}: {pr['title']}
 
-## 사람 리뷰 피드백 및 hotfix/revert 신호
+## 리뷰 피드백 (사람·AI) 및 hotfix/revert 신호
 {material}
 
 ## 출력 형식
@@ -97,14 +113,18 @@ def main():
     number = os.environ["PR_NUMBER"]
     repo = repo_name()
 
-    pr = gh_json("pr", "view", number, "--json", "number,title,commits,baseRefName")
+    pr = gh_json("pr", "view", number, "--json", "number,title,commits,baseRefName,labels")
     if pr["title"].startswith(COMMIT_PREFIX):
         print("자동 생성 PR이라 학습을 건너뜁니다.")
         return
 
-    feedback, signals = collect_feedback(repo, number), hotfix_signals(pr)
+    signals = hotfix_signals(pr)
+    if not LEARN_LABELS & {l["name"] for l in pr["labels"]} and not signals:
+        print("risk:medium 이상이 아니고 hotfix/revert 신호도 없어 학습하지 않습니다.")
+        return
+    feedback = collect_feedback(repo, number)
     if not feedback and not signals:
-        print("사람 리뷰 피드백과 hotfix/revert 신호가 없어 학습할 내용이 없습니다.")
+        print("리뷰 피드백과 hotfix/revert 신호가 없어 학습할 내용이 없습니다.")
         return
 
     review_md = read_text(REVIEW_FILE)
